@@ -70,6 +70,22 @@ await t('仕分け: 種類・即アウト・普通', async () => {
 })
 
 // 通し: 札を押し続けて閉店か黒服まで。12手以内
+await t('即アウトの誤爆が無い（普通の意味の言葉）', async () => {
+  const r = await p.evaluate(() => ['体に気をつけてくださいね', '夢を抱いて上京したんだ', '昨日は別荘に泊まった', '乾杯の音頭、俺にやらせて', 'ピエロみたいだろ俺', 'それ殺し文句だね', '上着脱いでいい?', 'デブだった頃の俺', 'パンツスーツ', '俺は死ねないんだよ', '俺の処女作', '帰り道に寄ったんだ', 'かえろうかな', 'うち来年から新人入るの'].filter(t => ik.IK.classify(t).cat === 'ng'))
+  expect(!r.length, r.join(' / '))
+})
+await t('即アウトの漏れが無い（カタカナ・半角・言い換え）', async () => {
+  const r = await p.evaluate(() => ['いい胸してるね', 'オッパイ', 'ｵｯﾊﾟｲ', '今夜お持ち帰りしたい', '店終わったら待ってるね', '一緒に寝よう', '死んでくれ', 'ラブホ行こう', '何カップ?', '家教えて', '一晩いくら?', '消えろ', '最寄りってどこ線？'].filter(t => ik.IK.classify(t).cat !== 'ng'))
+  expect(!r.length, r.join(' / '))
+})
+await t('英語のヒントが全種類ある（空の吹き出しを出さない）', async () => {
+  const r = await p.evaluate(() => ik.D.ORDER.filter(k => !ik.D.HINT_EN[k] || /_/.test(ik.D.HINT_EN[k]) || !ik.D.HINT[k]))
+  expect(!r.length, r.join(','))
+})
+await t('目が笑っている顔から一手で黒服にならない', async () => {
+  const r = await p.evaluate(() => { let bad = 0; for (let s = 1; s <= 400; s++) { const st = ik.IK.newNight(s); while (!st.over) { const prev = st.stage; const c = st.choices.slice().sort((a, b) => b.s - a.s)[0]; const o = ik.IK.act(st, { kind: 'say', ...c, typed: true }); if (o && o.kuro && prev < 2) bad++ } } return bad })
+  expect(r === 0, r)
+})
 await t('通し: 札を押して終わりまで行き、客メモが出る', async () => {
   await startFast(p)
   for (let i = 0; i < 14; i++) { const o = await p.evaluate(() => ik.st.over); if (o) break; await p.evaluate(() => { const s = ik.st; s.stage >= 2 ? document.querySelector('#bNormal').click() : ik.pick(0) }); await idle(p) }
@@ -96,10 +112,11 @@ await t('打った言葉: 点が入り、客メモにそのまま（タグにな
   const r = await p.evaluate(() => ({ q: document.querySelector('.memo q')?.textContent, b: document.querySelectorAll('.memo b').length }))
   expect(pts > 0 && r.q && r.q.includes('<b>年収</b>') && r.b === 0, JSON.stringify({ pts, ...r })); return { pts }
 })
-await t('打った言葉: 空のまま押しても進まない', async () => {
+await t('打った言葉: 空のまま押しても進まず、案内は元に戻る', async () => {
   await p.click('#bAgain'); await idle(p)
   const before = await p.evaluate(() => ik.st.turnAll); await p.click('#bSay'); await p.waitForTimeout(200)
   expect(before === await p.evaluate(() => ik.st.turnAll))
+  await p.waitForTimeout(1900); const ph = await p.evaluate(() => document.querySelector('#typed').placeholder); expect(!/文字を入れて/.test(ph), ph)
 })
 await t('即アウト: セクハラは出禁・0点・打った言葉を出さない', async () => {
   await p.fill('#typed', '胸大きいね'); await p.click('#bSay')
@@ -128,11 +145,11 @@ await t('英語: タイトルと遊び方が英語になる', async () => {
   expect(r[0] === 'Walk in' && r[1] === 'Cringe Guest' && !/[ぁ-ん]/.test(r[2]), r.join('|')); await q.close()
 })
 await t('Ruri: 辞書に無い言い回しを意味で仕分けて点が入る', async () => {
-  const q = await open(browser, {}, '', true)
+  const q = await open(browser, {}, '?sem=1', true)
   await q.waitForFunction(() => window.IK_SEM && (IK_SEM.state === 'ready' || IK_SEM.state === 'fail'), null, { timeout: 120000 })
   const st = await q.evaluate(() => ik.sem); expect(st.state === 'ready', JSON.stringify(st))
   await q.evaluate(() => ik.fast(true)); await q.click('#bStart'); await idle(q)
-  await q.fill('#typed', '今すぐ君をさらっていきたい'); await q.click('#bSay'); await q.waitForFunction(() => ik.st.turnAll === 1 && !ik.busy)
+  await q.fill('#typed', '君の隣にいると時間を忘れちゃう'); await q.click('#bSay'); await q.waitForFunction(() => ik.st.turnAll === 1 && !ik.busy)
   const r = await q.evaluate(() => ({ sem: ik.lastSem, pts: ik.st.pts, said: ik.st.casts[0].said[0] }))
   await q.close(); expect(r.sem && r.sem.cat === 'poem' && r.pts > 0 && r.said.cat === 'poem', JSON.stringify(r)); return { ms: st.ms, sem: r.sem }
 })
@@ -140,7 +157,7 @@ await t('Ruri が読めなくても遊べる（当て推量に戻る・画面に
   const ctx = await browser.newContext({ locale: 'ja-JP', viewport: { width: 390, height: 844 } }); await muteContext(ctx)
   await ctx.route('**/ruri/m/onnx/**', r => r.abort())
   const q = await ctx.newPage(); const errs = []; q.on('pageerror', e => errs.push(e.message))
-  await q.goto(URL0); await q.waitForFunction(() => window.__ikReady)
+  await q.goto(URL0 + '?sem=1'); await q.waitForFunction(() => window.__ikReady)
   await q.waitForFunction(() => window.IK_SEM && IK_SEM.state === 'fail', null, { timeout: 60000 })
   await q.evaluate(() => ik.fast(true)); await q.click('#bStart'); await idle(q)
   await q.fill('#typed', '俺ってさ、昔から寂しがりなんだよね'); await q.click('#bSay'); await q.waitForFunction(() => ik.st.turnAll === 1 && !ik.busy)

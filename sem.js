@@ -1,7 +1,8 @@
 // 打った言葉を意味で仕分ける（Ruri v3 30M・端末の中だけで動く。外へは何も送らない）
 // 読み込みはスタート画面の後に裏で始める。届くまでは辞書だけで判定（game.js がそうする）
 // window.IK_SEM = { state: 'idle'|'loading'|'ready'|'fail', load(), classify(text) → Promise<{ cat, sc, gap }> }
-const V = '?v=5'
+const V = '?v=6'
+const MV = '?m=1'   // モデル本体の版。ゲームの版（V）と分け、モデルを変えた時だけ上げる（上げると端末の古い分は消す）
 const BASE = new URL('./ruri/m/', import.meta.url).href
 const PARTS = ['part_aa', 'part_ab']
 const S = window.IK_SEM = { state: 'idle', err: null, t0: 0, ms: 0, load, classify }
@@ -9,11 +10,11 @@ let fe = null, EX = null, busy = null
 
 // モデル本体は配信先の1ファイルの上限（25MiB）を超えるので2つに分けて置き、つないで渡す。一度読んだら端末に残す
 async function modelBytes() {
-  const key = BASE + 'onnx/model_quantized.onnx' + V
+  const key = BASE + 'onnx/model_quantized.onnx' + MV
   let cache = null
-  try { cache = await caches.open('ik-ruri') } catch (e) {}
+  try { cache = await caches.open('ik-ruri'); for (const r of await cache.keys()) if (r.url !== key) await cache.delete(r) } catch (e) {}
   if (cache) { const hit = await cache.match(key); if (hit) return hit }
-  const bufs = await Promise.all(PARTS.map(p => fetch(BASE + 'onnx/' + p + V).then(r => { if (!r.ok) throw new Error('model ' + r.status); return r.arrayBuffer() })))
+  const bufs = await Promise.all(PARTS.map(p => fetch(BASE + 'onnx/' + p + MV).then(r => { if (!r.ok) throw new Error('model ' + r.status); return r.arrayBuffer() })))
   const res = new Response(new Blob(bufs), { headers: { 'content-type': 'application/octet-stream' } })
   if (cache) try { await cache.put(key, res.clone()) } catch (e) {}
   return res
@@ -56,5 +57,5 @@ async function classify(t) {
     out.push([c, s.reduce((a, b) => a + b, 0) / s.length])
   }
   out.sort((a, b) => b[1] - a[1])
-  return { cat: out[0][0], sc: +out[0][1].toFixed(3), gap: +(out[0][1] - out[1][1]).toFixed(3) }
+  return { cat: out[0][0], sc: +out[0][1].toFixed(3), gap: +(out[0][1] - out[1][1]).toFixed(3), second: out[1][0] }
 }

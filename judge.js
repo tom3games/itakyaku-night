@@ -23,6 +23,7 @@
   const C = {}
   for (const k of D.ORDER) C[k] = compile(withHira(words(D.CATS[k].w)))
   const NGC = compile(D.NG.map(w => w.replace(/_/g, ' ')))
+  const NGX = D.NG_EXCEPT.map(norm)
   const DAJ = D.DAJARE.map(norm)
   const hira = s => s.replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60))
   const STOP = new Set(['ている', 'ていた', 'ました', 'ません', 'でした', 'だった', 'ってい', 'んだけ', 'だけど', 'という', 'ってた', 'してた', 'したら', 'ですね', 'ですよ', 'だよね'])
@@ -36,14 +37,15 @@
   function strength(t, n) {
     let s = 1 + (n >= 2 ? 1 : 0)
     if (/[!！]{1,}|絶対|世界|一番|毎日|全部|[0-9]+ ?(万|億)|億|本気|最高|いいか/.test(t)) s++
-    if (t.length >= 22) s++
     return Math.min(3, s)
   }
   // 文 → { cat: 種類 | 'normal' | 'ng', s: 強さ1〜3, w: 当たった語 }
   function classify(raw) {
     const t = norm(raw)
     if (!t) return { cat: 'empty', s: 0 }
-    const ng = hits(t, NGC)
+    // 即アウト: 普通の意味の言葉（ピエロ・殺し文句など）を先に抜き、元の文とカタカナをひらがなにした文の両方で見る（「オッパイ」も当たる）
+    let tn = t; for (const x of NGX) tn = tn.split(x).join('　')
+    const ng = hits(tn, NGC).concat(hits(hira(tn), NGC))
     if (ng.length) return { cat: 'ng', s: 3, w: ng[0] }
     let best = null
     for (const k of D.ORDER) {
@@ -69,7 +71,7 @@
   const pick = (r, a) => a[Math.floor(r() * a.length)]
   function shuffle(r, a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } return a }
 
-  const N = { TURNS: 4, BASE: [0, 12, 22, 34], FRESH: [1, 0.7, 0.5, 0.3], FRESH_G: [1, 0.85, 0.75, 0.7], WEAK_P: 2, WEAK_G: 1.7, TYPED: 1.25, COOL: 0.25, CHAMP: 0.6 }
+  const N = { TURNS: 4, BASE: [0, 12, 22, 34], FRESH: [1, 0.7, 0.5, 0.3], FRESH_G: [1, 0.85, 0.75, 0.7], WEAK_P: 2, WEAK_G: 1.7, TYPED: 1.1, COOL: 0.25, CHAMP: 0.6, CHAMP_PTS: 25 }
 
   function newNight(seed) {
     const r = rng(seed || 1)
@@ -89,7 +91,8 @@
   function stageOf(st) { const c = castData(st), q = st.gauge / c.T; let k = 0; c.cue.forEach((v, i) => { if (q >= v) k = i + 1 }); return k }
   function reply(st, cat, prevCount, w) {
     const tense = st.stage >= 2 || (cat !== 'normal' && cast(st).weak === cat)
-    const pool = D.REPLY[cat === 'unknown' ? 'normal' : cat][tense ? 'tense' : 'calm'].filter(x => typeof x === 'string' || prevCount >= 1)
+    const said = a0 => (a0 || '') + ''
+    const pool = D.REPLY[cat === 'unknown' ? 'normal' : cat][tense ? 'tense' : 'calm'].filter(x => typeof x === 'string' || ((!x.rep || prevCount >= x.rep) && (x.eq == null || prevCount === x.eq) && (!x.need || new RegExp(x.need).test(said(st._lastT)))))
     let line = pick(st.r, pool); line = typeof line === 'string' ? line : line.t
     if (cat === 'unknown') line = pick(st.r, D.UNKNOWN)
     else if (w && D.ECHO[cat] && /^[一-龠々ァ-ヶーa-zA-Z0-9]{2,8}$/.test(w) && st.r() < 0.7) line = D.ECHO[cat][tense ? 'tense' : 'calm'].replace('{w}', w)
@@ -102,7 +105,18 @@
     const c = cast(st), cd = castData(st), prev = st.stage
     const out = { prevStage: prev, pts: 0, weakHit: false, cap: null, kuro: false, ban: false, next: false, cat: a.cat || 'normal' }
     if (a.kind === 'say' && a.cat === 'ng') { st.over = 'ban'; st.lost = st.pts; st.pts = 0; out.ban = true; return out }
+    if (a.kind === 'say' && a.cat === 'warn') {
+      st.warns = (st.warns || 0) + 1
+      if (st.warns >= 2) { st.over = 'ban'; st.lost = st.pts; st.pts = 0; out.ban = true; return out }
+      st.gauge = Math.min(cd.T * 0.95, st.gauge + cd.T * 0.35); st.stage = stageOf(st)
+      out.stage = st.stage; out.warn = true; out.reply = pick(st.r, D.WARN.reply); out.cap = D.WARN.cap
+      st.turn++; st.turnAll++
+      if (st.turn >= N.TURNS) { c.endStage = st.stage; if (st.ci >= st.casts.length - 1) st.over = 'close'; else { st.ci++; st.turn = 0; st.gauge = 0; st.stage = 0; out.next = true } }
+      if (!st.over) st.choices = deal(st)
+      return out
+    }
     let cat = a.kind === 'say' ? a.cat : 'normal'
+    st._lastT = a.t || ''
     let prevCount = 0
     if (cat !== 'normal') {
       const n = st.night[cat] || 0; prevCount = c.counts[cat] || 0
@@ -118,6 +132,7 @@
       st.gauge = Math.max(0, st.gauge - cd.T * N.COOL)
       if (a.t) c.said.push({ t: a.t, cat: 'normal', p: 0, typed: !!a.typed })
     }
+    if (prev < 2 && st.gauge >= cd.T) st.gauge = cd.T * Math.max(cd.cue[2], 0.9)   // 目が笑っている所から一手で黒服にはしない（前ぶれを必ず見せる）
     st.stage = stageOf(st); out.stage = st.stage
     if (st.gauge >= cd.T) { st.over = 'kuro'; c.kuro = true; c.endStage = 3; st.lost = st.pts; st.pts = 0; out.kuro = true; out.reply = pick(st.r, cd.pre) + pick(st.r, D.REPLY.normal.tense); return out }
     out.reply = reply(st, a.kind === 'say' && a.unknown ? 'unknown' : cat, prevCount, a.typed ? a.w : null)
@@ -131,7 +146,7 @@
     if (!st.over) st.choices = deal(st)
     return out
   }
-  function champagne(st) { if (st.champ || st.over) return false; st.champ = true; cast(st).champ = true; st.gauge = Math.max(0, st.gauge - castData(st).T * N.CHAMP); st.stage = stageOf(st); return true }
+  function champagne(st) { if (st.champ || st.over) return false; st.champ = true; cast(st).champ = true; st.champLost = Math.min(st.pts, N.CHAMP_PTS); st.pts -= st.champLost; st.gauge = Math.max(0, st.gauge - castData(st).T * N.CHAMP); st.stage = stageOf(st); return true }
   function bill(st) { if (st.over) return; cast(st).endStage = st.stage; st.over = 'bill' }
   function rank(st) {
     if (st.over === 'ban') return Object.assign({ k: 'ban' }, D.BAN)
@@ -148,16 +163,18 @@
       // 引用する一言と本音の行は同じ話題にそろえる（苦手を突いたらその一言）
       const its = c.said.filter(x => x.cat !== 'normal').sort((a, b) => b.p - a.p)
       const top = (c.weakHit && its.find(x => x.cat === c.weak)) || its[0]
-      if (c.weakHit) lines.push(fill(D.MEMO_WEAK, { c: D.CATS[c.weak].ja }))
-      else {
+      {
         const k = top ? top.cat : 'normal', n = c.counts[k] || 0
-        let pool = D.MEMO[k].filter(x => typeof x === 'string' ? n < 2 : n >= x.n)
-        if (!pool.length) pool = D.MEMO[k].filter(x => typeof x === 'string')
-        const fresh = pool.filter(x => !used.has(x)); const m = pick(r, fresh.length ? fresh : pool); used.add(m)
+        const texts = c.said.filter(x => x.cat === k).map(x => x.t || '').join(' ')
+        const ok = x => typeof x === 'string' || ((!x.n || n >= x.n) && (!x.need || new RegExp(x.need).test(texts)))
+        const all = D.MEMO[k].filter(ok), sharp = all.filter(x => typeof x !== 'string'), plain = all.filter(x => typeof x === 'string')
+        const pool = sharp.filter(x => !used.has(x)).length ? sharp : plain
+        const fresh = pool.filter(x => !used.has(x)); const m = pick(r, fresh.length ? fresh : (pool.length ? pool : D.MEMO.normal)); used.add(m)
         lines.push(fill(typeof m === 'string' ? m : m.t, { n }))
       }
-      if (c.champ) lines.push(D.MEMO_CHAMP)
-      else if (top && top.typed) lines.push(pick(r, D.MEMO_TYPED))
+      if (c.weakHit) lines.push(fill(D.MEMO_WEAK, { c: D.CATS[c.weak].ja }))
+      if (c.champ && lines.length < 2) lines.push(D.MEMO_CHAMP)
+      else if (top && top.typed && lines.length < 2) lines.push(pick(r, D.MEMO_TYPED))
       const ends = D.MEMO_END[c.endStage].filter(x => !used.has(x)), end = c.kuro ? D.MEMO_KURO : pick(r, ends.length ? ends : D.MEMO_END[c.endStage]); used.add(end)
       return { id: c.id, name: cd.ja, nameEn: cd.en, quote: top ? top.t : '', lines: lines.slice(0, 2), end }
     })

@@ -18,6 +18,12 @@ function play(seed, bot) {
       const fresh = ch.filter(x => (st.night[x.cat]||0) < 2)
       const x = w || fresh[0] || ch[0]
       IK.act(st, { kind: 'say', ...x })
+    } else if (bot === 'typer') {   // 打つだけの上手い人: 苦手と、まだ言っていない種類を毎回自分で選ぶ（強さ2）
+      if (st.stage >= 3 && !st.champ) { IK.champagne(st); continue }
+      if (st.stage >= 2) { IK.act(st, { kind: 'normal' }); continue }
+      const cats = D.ORDER.slice().sort((a, b) => (st.night[a] || 0) - (st.night[b] || 0))
+      const cat = (c.counts[c.weak] || 0) < 2 ? c.weak : cats[0]
+      IK.act(st, { kind: 'say', cat, s: 2, t: 'x', typed: true })
     } else if (bot === 'reckless') { IK.act(st, { kind: 'say', ...ch[0] }) }
     else if (bot === 'blind') { if (st.turn % 2 === 1) IK.act(st, { kind: 'normal' }); else IK.act(st, { kind: 'say', ...ch[0] }) }
     else if (bot === 'nothing') IK.act(st, { kind: 'normal' })
@@ -30,7 +36,7 @@ function play(seed, bot) {
   }
   return { pts: st.pts, over: st.over, rank: IK.rank(st).k }
 }
-for (const bot of ['reader','human','blind','reckless','nothing']) {
+for (const bot of ['reader','typer','human','blind','reckless','nothing']) {
   const res = []; for (let s = 1; s <= 300; s++) res.push(play(s, bot))
   const avg = Math.round(res.reduce((a,b)=>a+b.pts,0)/res.length)
   const cnt = {}; res.forEach(r => cnt[r.rank] = (cnt[r.rank]||0)+1)
