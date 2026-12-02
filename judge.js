@@ -17,8 +17,11 @@
     if (c.re) { c.re.lastIndex = 0; let m; while ((m = c.re.exec(t))) f.push(m[1]) }
     return f.filter(w => !f.some(x => x !== w && x.includes(w)))
   }
+  // カタカナの言葉は、4文字以上ならひらがなで打っても当たる（音声入力はひらがなになりやすい。短い語は別の言葉に当たるので足さない）
+  const kana2hira = s => s.replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60))
+  const withHira = ws => ws.concat(ws.filter(w => /^[ァ-ヶー]{4,}$/.test(w)).map(kana2hira))
   const C = {}
-  for (const k of D.ORDER) C[k] = compile(words(D.CATS[k].w))
+  for (const k of D.ORDER) C[k] = compile(withHira(words(D.CATS[k].w)))
   const NGC = compile(D.NG.map(w => w.replace(/_/g, ' ')))
   const DAJ = D.DAJARE.map(norm)
   const hira = s => s.replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60))
@@ -30,6 +33,12 @@
     return false
   }
 
+  function strength(t, n) {
+    let s = 1 + (n >= 2 ? 1 : 0)
+    if (/[!！]{1,}|絶対|世界|一番|毎日|全部|[0-9]+ ?(万|億)|億|本気|最高|いいか/.test(t)) s++
+    if (t.length >= 22) s++
+    return Math.min(3, s)
+  }
   // 文 → { cat: 種類 | 'normal' | 'ng', s: 強さ1〜3, w: 当たった語 }
   function classify(raw) {
     const t = norm(raw)
@@ -44,14 +53,16 @@
     }
     if (!best && DAJ.some(d => t.includes(d))) best = { cat: 'oyaji', n: 2, w: '' }
     if (!best && /[0-9０-９一二三四五六七八九十百千]+ ?(万|億)/.test(t)) best = { cat: 'jiman', n: 1, w: '' }
-    if (!best && /(俺|僕|オレ|おれ|ぼく)/.test(t) && t.length >= 8) best = { cat: 'jibun', n: 1, w: '' }
-    if (!best && /[?？]$/.test(t) && /(君|きみ|キミ|ちゃん|あなた)/.test(t)) best = { cat: 'sensaku', n: 1, w: '' }
-    if (!best && kanaRepeat(t)) best = { cat: 'oyaji', n: 1, w: '' }
+    // ここから下は当て推量（意味の判定が使える時は、そちらを優先する）
+    if (!best) {
+      let g = null
+      if (/(俺|僕|オレ|おれ|ぼく)/.test(t) && t.length >= 8) g = 'jibun'
+      else if (/[?？]$/.test(t) && /(君|きみ|キミ|ちゃん|あなた)/.test(t)) g = 'sensaku'
+      else if (kanaRepeat(t)) g = 'oyaji'
+      return { cat: 'normal', s: 0, guess: g, gs: g ? strength(t, 1) : 0 }
+    }
     if (!best) return { cat: 'normal', s: 0 }
-    let s = 1 + (best.n >= 2 ? 1 : 0)
-    if (/[!！]{1,}|絶対|世界|一番|毎日|全部|[0-9]+ ?(万|億)|億|本気|最高|いいか/.test(t)) s++
-    if (t.length >= 22) s++
-    return { cat: best.cat, s: Math.min(3, s), w: best.w }
+    return { cat: best.cat, s: strength(t, best.n), w: best.w, dict: true }
   }
 
   function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } }
@@ -151,5 +162,5 @@
       return { id: c.id, name: cd.ja, nameEn: cd.en, quote: top ? top.t : '', lines: lines.slice(0, 2), end }
     })
   }
-  root.IK = { classify, newNight, act, champagne, bill, rank, memos, cast, castData, N, norm }
+  root.IK = { strength, classify, newNight, act, champagne, bill, rank, memos, cast, castData, N, norm }
 })(typeof window !== 'undefined' ? window : globalThis)

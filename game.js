@@ -3,7 +3,7 @@ window.__jsUp = true
 ;(function () {
   const D = window.IK_DATA, IK = window.IK
   const $ = s => document.querySelector(s)
-  const V = '?v=3'
+  const V = '?v=5'
   const Q = new URLSearchParams(location.search)
   let L = Q.get('lang') === 'en' ? 'en' : Q.get('lang') === 'ja' ? 'ja' : (() => { try { return localStorage.getItem('ik_lang') } catch (e) { return null } })() || (/^ja/i.test(navigator.language || 'ja') ? 'ja' : 'en')
   const U = () => D.UI[L]
@@ -92,16 +92,25 @@ window.__jsUp = true
     if (out.next) return swapSeq()
     deal(); lock(false)
   }
+  let typing = false
   async function typed() {
     const inp = $('#typed'), t = inp.value.trim()
     if (!t) { inp.placeholder = U().notyped; inp.focus(); return }
-    if (busy) return
+    if (busy || typing) return
     inp.value = ''; inp.blur()
     const c = IK.classify(t)
     if (c.cat === 'ng') return go({ kind: 'say', cat: 'ng', t })
-    if (c.cat === 'normal') return go({ kind: 'say', cat: 'normal', t, typed: true, unknown: true })
-    go({ kind: 'say', cat: c.cat, s: c.s, t, typed: true, w: c.w })
+    if (c.dict) return go({ kind: 'say', cat: c.cat, s: c.s, t, typed: true, w: c.w })
+    // 辞書に無い言い回しは意味で仕分ける（届いていなければ当て推量）。2秒で打ち切る
+    let r = null
+    const S = window.IK_SEM
+    if (S && S.state === 'ready') { typing = true; lock(true); r = await Promise.race([S.classify(t).catch(() => null), new Promise(res => setTimeout(() => res(null), 2000))]); typing = false; lock(false) }
+    lastSem = r
+    if (r && r.cat !== 'normal') return go({ kind: 'say', cat: r.cat, s: IK.strength(t, 1), t, typed: true })
+    if (!r && c.guess) return go({ kind: 'say', cat: c.guess, s: c.gs, t, typed: true })
+    go({ kind: 'say', cat: 'normal', t, typed: true, unknown: true })
   }
+  let lastSem = null
   $('#bSay').onclick = typed
   $('#typed').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); typed() } })
   $('#bNormal').onclick = () => go({ kind: 'normal', t: D.NORMAL[Math.floor(Math.random() * D.NORMAL.length)] })
@@ -220,8 +229,13 @@ window.__jsUp = true
   window.ik = {
     get st() { return st }, get busy() { return busy }, get last() { return lastOut }, IK, D,
     fast(on) { window.__ikFast = !!on },
+    get sem() { return window.IK_SEM && { state: IK_SEM.state, ms: IK_SEM.ms, err: IK_SEM.err } }, get lastSem() { return lastSem },
     pick(i) { const b = document.querySelectorAll('.card')[i]; if (b) b.click() },
   }
+
+  // 意味の仕分け（Ruri）は絵が全部届いてから裏で読む。打つ欄に触った時も読み始める。?nosem=1 で読まない（検査用）
+  function semLoad() { if (Q.get('nosem') === '1') return; const go = () => window.IK_SEM ? IK_SEM.load() : setTimeout(go, 300); go() }
+  $('#typed').addEventListener('focus', semLoad)
 
   // ---- 読み込み ----
   applyLang(); muteIco()
@@ -233,6 +247,6 @@ window.__jsUp = true
   Promise.all([bgP, ...FIRST.map(n => loadImg(n).then(() => { done++; bar() }))]).then(() => {
     $('#titleCast').src = src('mirei')
     hide(); window.__ikReady = true
-    Promise.all(LATER.map(loadImg)).then(() => { window.__ikAll = true })
+    Promise.all(LATER.map(loadImg)).then(() => { window.__ikAll = true; semLoad() })
   })
 })()

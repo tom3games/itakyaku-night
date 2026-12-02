@@ -17,7 +17,8 @@ async function t(name, fn) {
   catch (e) { fail++; results.push(`FAIL ${name}  ${e.message.split('\n')[0]}`) }
 }
 const expect = (c, msg) => { if (!c) throw new Error(msg) }
-async function open(browser, opts = {}, q = '') {
+async function open(browser, opts = {}, q = '', sem = false) {
+  if (!sem) q = q + (q ? '&' : '?') + 'nosem=1'
   const ctx = await browser.newContext({ locale: 'ja-JP', viewport: { width: 390, height: 844 }, ...opts })
   await muteContext(ctx)
   await ctx.addInitScript(() => { try { localStorage.clear() } catch (e) {} })
@@ -125,6 +126,26 @@ await t('英語: タイトルと遊び方が英語になる', async () => {
   const q = await open(browser, {}, '?lang=en')
   const r = await q.evaluate(() => [document.querySelector('#bStart').textContent, document.querySelector('#t2').textContent, document.querySelector('#howBody p').textContent])
   expect(r[0] === 'Walk in' && r[1] === 'Cringe Guest' && !/[ぁ-ん]/.test(r[2]), r.join('|')); await q.close()
+})
+await t('Ruri: 辞書に無い言い回しを意味で仕分けて点が入る', async () => {
+  const q = await open(browser, {}, '', true)
+  await q.waitForFunction(() => window.IK_SEM && (IK_SEM.state === 'ready' || IK_SEM.state === 'fail'), null, { timeout: 120000 })
+  const st = await q.evaluate(() => ik.sem); expect(st.state === 'ready', JSON.stringify(st))
+  await q.evaluate(() => ik.fast(true)); await q.click('#bStart'); await idle(q)
+  await q.fill('#typed', '今すぐ君をさらっていきたい'); await q.click('#bSay'); await q.waitForFunction(() => ik.st.turnAll === 1 && !ik.busy)
+  const r = await q.evaluate(() => ({ sem: ik.lastSem, pts: ik.st.pts, said: ik.st.casts[0].said[0] }))
+  await q.close(); expect(r.sem && r.sem.cat === 'poem' && r.pts > 0 && r.said.cat === 'poem', JSON.stringify(r)); return { ms: st.ms, sem: r.sem }
+})
+await t('Ruri が読めなくても遊べる（当て推量に戻る・画面にエラーを出さない）', async () => {
+  const ctx = await browser.newContext({ locale: 'ja-JP', viewport: { width: 390, height: 844 } }); await muteContext(ctx)
+  await ctx.route('**/ruri/m/onnx/**', r => r.abort())
+  const q = await ctx.newPage(); const errs = []; q.on('pageerror', e => errs.push(e.message))
+  await q.goto(URL0); await q.waitForFunction(() => window.__ikReady)
+  await q.waitForFunction(() => window.IK_SEM && IK_SEM.state === 'fail', null, { timeout: 60000 })
+  await q.evaluate(() => ik.fast(true)); await q.click('#bStart'); await idle(q)
+  await q.fill('#typed', '俺ってさ、昔から寂しがりなんだよね'); await q.click('#bSay'); await q.waitForFunction(() => ik.st.turnAll === 1 && !ik.busy)
+  const r = await q.evaluate(() => ({ cat: ik.st.casts[0].said[0].cat, red: !!document.querySelector('div[style*="monospace"]') }))
+  await ctx.close(); expect(r.cat === 'jibun' && !r.red && !errs.length, JSON.stringify(r) + errs.join('|'))
 })
 await t('遊んでいる間は言語ボタンを出さない', async () => { await p.click('#bAgain'); await idle(p); expect(!(await p.isVisible('#bLang'))) })
 await t('エラーなし（ここまで）', async () => { expect(p.errs.length === 0, p.errs.join('|')) })

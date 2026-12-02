@@ -26,3 +26,8 @@
 - snd/thwack.mp3: Thwack Sounds / AntumDeluge / CC0
 - snd/win.mp3: 85 Short music jingles / Kenney / CC0
 - snd/win2.mp3: 85 Short music jingles / Kenney / CC0
+
+## 打った言葉の仕分け（端末の中だけで動く）
+- ruri/m/: Ruri v3 30M（cl-nagoya/ruri-v3-30m）の ONNX 版（sirasagi62/ruri-v3-30m-ONNX・model_quantized）/ Apache-2.0。配信の1ファイル上限のため2つに分けて置き、読み込み時につなぐ
+- vendor/: Transformers.js 3.8.1（@huggingface/transformers）と ONNX Runtime Web の wasm / Apache-2.0 と MIT
+- ruri/ex.json: examples.js のお手本の文を上のモデルで先にベクトルにした物（_art_raw の prep.mjs で作る）
