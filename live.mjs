@@ -20,7 +20,7 @@ for (const [name, bt, opts] of [['chromium', chromium, {}], ['webkit', webkit, {
   if (opts.hasTouch) await p.tap('#bStart'); else await p.click('#bStart')
   await p.waitForFunction(() => window.ik && ik.st && !ik.busy, null, { timeout: 20000 })
   await p.evaluate(() => ik.fast(true))
-  await p.fill('#typed', 'フェラーリ3台持ってる'); await p.click('#bSay')
+  await p.evaluate(() => ik.pick(0))
   await p.waitForFunction(() => ik.st.turnAll === 1 && !ik.busy, null, { timeout: 15000 })
   const first = await p.evaluate(() => ({ pts: ik.st.pts, her: document.querySelector('#herB').textContent }))
   for (let i = 0; i < 14; i++) { if (await p.evaluate(() => ik.st.over)) break; await p.evaluate(() => ik.st.stage >= 2 ? document.querySelector('#bNormal').click() : ik.pick(0)); await p.waitForFunction(() => ik.st.over || !ik.busy, null, { timeout: 15000 }) }

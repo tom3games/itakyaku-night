@@ -3,7 +3,7 @@ window.__jsUp = true
 ;(function () {
   const D = window.IK_DATA, IK = window.IK
   const $ = s => document.querySelector(s)
-  const V = '?v=7'
+  const V = '?v=8'
   const Q = new URLSearchParams(location.search)
   let L = Q.get('lang') === 'en' ? 'en' : Q.get('lang') === 'ja' ? 'ja' : (() => { try { return localStorage.getItem('ik_lang') } catch (e) { return null } })() || (/^ja/i.test(navigator.language || 'ja') ? 'ja' : 'en')
   const U = () => D.UI[L]
@@ -23,13 +23,12 @@ window.__jsUp = true
     const u = U(); document.documentElement.lang = L
     $('#tSeries').textContent = u.series; $('#t1').textContent = u.t1; $('#t2').textContent = u.t2; $('#tSub').textContent = u.sub
     $('#bStart').textContent = u.start; $('#bHow').setAttribute('aria-label', u.howto); $('#howBtn').textContent = u.close; $('#loadT').textContent = u.load
-    $('#typed').placeholder = u.type; $('#bSay').textContent = u.say; $('#bNormal').textContent = u.normal; $('#bBill').textContent = u.bill; $('#hItaL').textContent = u.ita
+    $('#bNormal').textContent = u.normal; $('#bBill').textContent = u.bill; $('#hItaL').textContent = u.ita
     $('#bAgain').textContent = u.again; $('#bKuro').textContent = u.ok
     $('#bLang').textContent = L === 'ja' ? 'EN' : 'JA'
     $('#howBody').innerHTML = ''
     const h = document.createElement('h2'); h.textContent = u.howto; $('#howBody').appendChild(h)
     for (const t of u.how) { const p = document.createElement('p'); p.textContent = t; $('#howBody').appendChild(p) }
-    const n = document.createElement('small'); n.textContent = u.howNote; $('#howBody').appendChild(n)
     if (st) { hud(); champBtn() }
     typeof placeTitle === 'function' && placeTitle()
   }
@@ -61,7 +60,7 @@ window.__jsUp = true
       const b = document.createElement('button'); b.className = 'card'; b.dataset.i = i
       const tg = document.createElement('small'); tg.textContent = L === 'ja' ? D.CATS[c.cat].ja : D.CATS[c.cat].en
       const tx = document.createElement('span'); tx.textContent = c.t
-      b.append(tg, tx); b.onclick = () => go({ kind: 'say', cat: c.cat, s: c.s, t: c.t }); box.appendChild(b)
+      b.append(tg, tx); b.onclick = () => go({ kind: 'say', cat: c.cat, s: c.s, t: c.t, re: c.re }); box.appendChild(b)
     })
     champBtn(); measure()
   }
@@ -90,37 +89,9 @@ window.__jsUp = true
     $('#youB').style.opacity = 0
     if (st.over === 'close') return closeSeq()
     if (out.next) return swapSeq()
-    deal(); lock(false)
+    await ask(); deal(); lock(false)
   }
-  let typing = false
-  async function typed() {
-    const inp = $('#typed'), t = inp.value.trim()
-    if (!t) { inp.placeholder = U().notyped; inp.focus(); setTimeout(() => { inp.placeholder = U().type }, 1800); return }
-    if (busy || typing) return
-    inp.value = ''; inp.blur()
-    const c = IK.classify(t)
-    if (c.cat === 'ng') return go({ kind: 'say', cat: 'ng', t })
-    if (c.dict) return go({ kind: 'say', cat: c.cat, s: c.s, t, typed: true, w: c.w })
-    const core = t.replace(/[\s、。,.!！?？…・ー〜~wｗ笑草えあっ]/g, '')
-    if (core.length < 3 || /^(.)\1+$/.test(core)) return go({ kind: 'say', cat: 'normal', t, typed: true, unknown: true })   // 「ああああ」「。」「www」「えーと」は普通の話
-    // 辞書に無い言い回しは意味で仕分ける（届いていなければ当て推量）。2秒で打ち切る
-    let r = null
-    const S = window.IK_SEM
-    if (S && S.state === 'ready') { typing = true; lock(true); r = await Promise.race([S.classify(t).catch(() => null), new Promise(res => setTimeout(() => res(null), 2000))]); typing = false; lock(false) }
-    lastSem = r
-    if (r) {
-      // 即アウトは2番目との差がはっきりした時だけ（注意）。即アウトが上位に来ても差が小さい時は点を付けない
-      if (r.cat === 'ng' && r.gap >= 0.01) return go({ kind: 'say', cat: 'warn', t })
-      if (r.cat === 'ng' || (r.second === 'ng' && r.gap < 0.01)) return go({ kind: 'say', cat: 'normal', t, typed: true, unknown: true })
-      if (r.cat !== 'normal') return go({ kind: 'say', cat: r.cat, s: IK.strength(t, 1), t, typed: true })
-    }
-    if (!r && c.guess) return go({ kind: 'say', cat: c.guess, s: c.gs, t, typed: true })
-    go({ kind: 'say', cat: 'normal', t, typed: true, unknown: true })
-  }
-  let lastSem = null
-  $('#bSay').onclick = typed
-  $('#typed').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); typed() } })
-  $('#bNormal').onclick = () => go({ kind: 'normal', t: D.NORMAL[Math.floor(Math.random() * D.NORMAL.length)] })
+  $('#bNormal').onclick = () => go({ kind: 'normal', t: st.topic.n[0], re: [st.topic.n[1]] })
   $('#bChamp').onclick = async () => {
     if (busy || st.champ || st.over) return
     lock(true); IK.champagne(st); Sfx('champ')
@@ -142,9 +113,11 @@ window.__jsUp = true
     const c = IK.cast(st), cd = IK.castData(st)
     setCast(0); hud(); await wait(60); $('#castImg').classList.remove('out')
     bubble($('#herB'), cd.hi); await wait(1500)
-    bubble($('#herB'), L === 'ja' ? D.HINT[c.weak] : D.HINT_EN[c.weak])
-    deal(); lock(false)
+    bubble($('#herB'), L === 'ja' ? D.HINT[c.weak] : D.HINT_EN[c.weak]); await wait(1900)
+    await ask(); deal(); lock(false)
   }
+  // キャストが次の話題を振る（札はこの問いへの答え）
+  async function ask() { $('#herB').style.opacity = 0; await wait(180); bubble($('#herB'), st.topic.q) }
   async function closeSeq() { Sfx('close'); await banner(U().closing, 1300); showEnd() }
   async function kuroSeq() {
     Sfx('kuro'); $('#kuroImg').src = src('s_kuro'); $('#kuroImg').classList.add('far'); $('#kuroNm').textContent = L === 'ja' ? '黒服' : 'Security'
@@ -237,13 +210,8 @@ window.__jsUp = true
   window.ik = {
     get st() { return st }, get busy() { return busy }, get last() { return lastOut }, IK, D,
     fast(on) { window.__ikFast = !!on },
-    get sem() { return window.IK_SEM && { state: IK_SEM.state, ms: IK_SEM.ms, err: IK_SEM.err } }, get lastSem() { return lastSem },
     pick(i) { const b = document.querySelectorAll('.card')[i]; if (b) b.click() },
   }
-
-  // 意味の仕分け（Ruri）は打つ欄に触った時に読み始める（?sem=1 で最初から・?nosem=1 で読まない。検査用）
-  function semLoad() { if (Q.get('nosem') === '1') return; const go = () => window.IK_SEM ? IK_SEM.load() : setTimeout(go, 300); go() }
-  $('#typed').addEventListener('focus', semLoad)
 
   // ---- 読み込み ----
   applyLang(); muteIco()
@@ -255,6 +223,6 @@ window.__jsUp = true
   Promise.all([bgP, ...FIRST.map(n => loadImg(n).then(() => { done++; bar() }))]).then(() => {
     $('#titleCast').src = src('mirei')
     hide(); window.__ikReady = true
-    Promise.all(LATER.map(loadImg)).then(() => { window.__ikAll = true; if (Q.get('sem') === '1') semLoad() })   // 意味の仕分けは打つ欄に触った時だけ読む（約44MB。打たない人には落とさない）
+    Promise.all(LATER.map(loadImg)).then(() => { window.__ikAll = true })
   })
 })()

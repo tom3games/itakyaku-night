@@ -84,13 +84,18 @@
   const cast = st => st.casts[st.ci]
   const castData = st => D.CASTS[cast(st).id]
   // 3択: 違う種類を3つ。苦手が毎回入るとは限らない
+  // キャストが話題を振り、札はその話題への答え（違う種類を3つ）。話題は一晩で同じ物を出さない
   function deal(st) {
-    const cats = shuffle(st.r, D.ORDER).slice(0, 3)
-    return cats.map(c => { const [t, s] = pick(st.r, D.LINES[c]); return { cat: c, s, t } })
+    if (!st.tq || !st.tq.length) st.tq = shuffle(st.r, D.TOPICS.map((_, i) => i))
+    const tp = D.TOPICS[st.tq.shift()]
+    st.topic = tp
+    const cats = shuffle(st.r, Object.keys(tp.a)).slice(0, 3)
+    return cats.map(c => { const [t, s, calm, tense] = tp.a[c]; return { cat: c, s, t, re: [calm, tense] } })
   }
   function stageOf(st) { const c = castData(st), q = st.gauge / c.T; let k = 0; c.cue.forEach((v, i) => { if (q >= v) k = i + 1 }); return k }
-  function reply(st, cat, prevCount, w) {
+  function reply(st, cat, prevCount, w, re) {
     const tense = st.stage >= 2 || (cat !== 'normal' && cast(st).weak === cat)
+    if (re) return ((tense ? pick(st.r, castData(st).pre) : '') + (re[tense ? 1 : 0] || re[0])).replace(/(……)+……/g, '……')   // 札・ふつうの話は、その一言への返し
     const said = a0 => (a0 || '') + ''
     const pool = D.REPLY[cat === 'unknown' ? 'normal' : cat][tense ? 'tense' : 'calm'].filter(x => typeof x === 'string' || ((!x.rep || prevCount >= x.rep) && (x.eq == null || prevCount === x.eq) && (!x.need || new RegExp(x.need).test(said(st._lastT)))))
     let line = pick(st.r, pool); line = typeof line === 'string' ? line : line.t
@@ -135,7 +140,7 @@
     if (prev < 2 && st.gauge >= cd.T) st.gauge = cd.T * Math.max(cd.cue[2], 0.9)   // 目が笑っている所から一手で黒服にはしない（前ぶれを必ず見せる）
     st.stage = stageOf(st); out.stage = st.stage
     if (st.gauge >= cd.T) { st.over = 'kuro'; c.kuro = true; c.endStage = 3; st.lost = st.pts; st.pts = 0; out.kuro = true; out.reply = pick(st.r, cd.pre) + pick(st.r, D.REPLY.normal.tense); return out }
-    out.reply = reply(st, a.kind === 'say' && a.unknown ? 'unknown' : cat, prevCount, a.typed ? a.w : null)
+    out.reply = reply(st, a.kind === 'say' && a.unknown ? 'unknown' : cat, prevCount, a.typed ? a.w : null, a.re)
     if (out.weakHit && c.weakHit === 1 && cd.weak) out.cap = cd.weak
     else if (st.stage > prev) out.cap = cd.cap[st.stage]
     st.turn++; st.turnAll++

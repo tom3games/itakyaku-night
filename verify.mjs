@@ -83,7 +83,7 @@ await t('英語のヒントが全種類ある（空の吹き出しを出さな�
   expect(!r.length, r.join(','))
 })
 await t('目が笑っている顔から一手で黒服にならない', async () => {
-  const r = await p.evaluate(() => { let bad = 0; for (let s = 1; s <= 400; s++) { const st = ik.IK.newNight(s); while (!st.over) { const prev = st.stage; const c = st.choices.slice().sort((a, b) => b.s - a.s)[0]; const o = ik.IK.act(st, { kind: 'say', ...c, typed: true }); if (o && o.kuro && prev < 2) bad++ } } return bad })
+  const r = await p.evaluate(() => { let bad = 0; for (let s = 1; s <= 400; s++) { const st = ik.IK.newNight(s); while (!st.over) { const prev = st.stage; const c = st.choices.slice().sort((a, b) => b.s - a.s)[0]; const o = ik.IK.act(st, { kind: 'say', ...c }); if (o && o.kuro && prev < 2) bad++ } } return bad })
   expect(r === 0, r)
 })
 await t('通し: 札を押して終わりまで行き、客メモが出る', async () => {
@@ -104,25 +104,31 @@ await t('何もしない通し（ふつうの話だけ）は「ただの良い�
   const r = await p.evaluate(() => ({ k: ik.IK.rank(ik.st).k, pts: ik.st.pts, memo: [...document.querySelectorAll('.memo p')].map(x => x.textContent).join('|') }))
   expect(r.k === 'ii' && r.pts === 0, JSON.stringify(r)); return r
 })
-await t('打った言葉: 点が入り、客メモにそのまま（タグにならず文字で）出る', async () => {
+await t('会話: 毎回キャストが話題を振り、札はその話題の答え・返しはその札の物', async () => {
   await p.click('#bAgain'); await idle(p)
-  await p.fill('#typed', '<b>年収</b>2000万だけど、今日は奢らないよ'); await p.click('#bSay'); await idle(p)
-  const pts = await p.evaluate(() => ik.st.pts)
-  await p.click('#bBill'); await p.waitForSelector('#vEnd:not([hidden])')
-  const r = await p.evaluate(() => ({ q: document.querySelector('.memo q')?.textContent, b: document.querySelectorAll('.memo b').length }))
-  expect(pts > 0 && r.q && r.q.includes('<b>年収</b>') && r.b === 0, JSON.stringify({ pts, ...r })); return { pts }
+  const log = []
+  for (let i = 0; i < 3; i++) {
+    const r0 = await p.evaluate(() => ({ q: document.querySelector('#herB').textContent, tq: ik.st.topic.q, cards: [...document.querySelectorAll('.card span')].map(x => x.textContent), ok: ik.st.choices.every(c => Object.values(ik.st.topic.a).some(a => a[0] === c.t)) }))
+    expect(r0.q === r0.tq && r0.ok && r0.cards.length === 3, JSON.stringify(r0))
+    const c = await p.evaluate(() => { const c = ik.st.choices[1]; ik.pick(1); return c })
+    await p.waitForFunction(n => ik.st.turnAll === n, i + 1)
+    const rep = await p.evaluate(() => ik.last.reply)
+    expect(c.re.some(x => rep.endsWith(x)), JSON.stringify({ card: c.t, rep, re: c.re }))
+    log.push(r0.q + ' / ' + c.t + ' / ' + rep)
+    await idle(p); if (await p.evaluate(() => ik.st.over || ik.st.turn === 0)) break
+  }
+  if (!(await p.evaluate(() => ik.st.over))) { await p.click('#bBill'); await p.waitForSelector('#vEnd:not([hidden])') }
+  return log
 })
-await t('打った言葉: 空のまま押しても進まず、案内は元に戻る', async () => {
-  await p.click('#bAgain'); await idle(p)
-  const before = await p.evaluate(() => ik.st.turnAll); await p.click('#bSay'); await p.waitForTimeout(200)
-  expect(before === await p.evaluate(() => ik.st.turnAll))
-  await p.waitForTimeout(1900); const ph = await p.evaluate(() => document.querySelector('#typed').placeholder); expect(!/文字を入れて/.test(ph), ph)
+await t('会話: 一晩で同じ話題が出ない・全話題に3種類以上とふつうの話', async () => {
+  const r = await p.evaluate(() => { const D = ik.D; let bad = 0; for (const t of D.TOPICS) if (Object.keys(t.a).length < 3 || !t.n || t.n.length !== 2) bad++
+    let dup = 0; for (let s = 1; s <= 200; s++) { const st = ik.IK.newNight(s); const seen = new Set([st.topic.q]); while (!st.over) { ik.IK.act(st, { kind: 'normal', t: st.topic.n[0], re: [st.topic.n[1]] }); if (st.over) break; if (seen.has(st.topic.q)) dup++; seen.add(st.topic.q) } }
+    return { bad, dup } })
+  expect(r.bad === 0 && r.dup === 0, JSON.stringify(r))
 })
-await t('即アウト: セクハラは出禁・0点・打った言葉を出さない', async () => {
-  await p.fill('#typed', '胸大きいね'); await p.click('#bSay')
-  await p.waitForSelector('#kuro:not([hidden]) #bKuro:not([hidden])'); await p.screenshot({ path: ROOT + '/shots/ban.png' }); await p.click('#bKuro')
-  const r = await p.evaluate(() => ({ k: ik.IK.rank(ik.st).k, pts: ik.st.pts, txt: document.body.innerText.includes('胸大きいね') }))
-  expect(r.k === 'ban' && r.pts === 0 && !r.txt, JSON.stringify(r))
+await t('打つ欄と意味の仕分けのモデルを読まない', async () => {
+  const r = await p.evaluate(() => ({ inp: !!document.querySelector('#typed'), sem: !!document.querySelector('script[src*="sem.js"]'), ruri: performance.getEntriesByType('resource').some(e => /ruri|onnx|transformers/.test(e.name)) }))
+  expect(!r.inp && !r.sem && !r.ruri, JSON.stringify(r))
 })
 await t('シャンパン: 1回だけ・限界が下がる', async () => {
   await p.click('#bAgain'); await idle(p)
@@ -143,26 +149,6 @@ await t('英語: タイトルと遊び方が英語になる', async () => {
   const q = await open(browser, {}, '?lang=en')
   const r = await q.evaluate(() => [document.querySelector('#bStart').textContent, document.querySelector('#t2').textContent, document.querySelector('#howBody p').textContent])
   expect(r[0] === 'Walk in' && r[1] === 'Cringe Guest' && !/[ぁ-ん]/.test(r[2]), r.join('|')); await q.close()
-})
-await t('Ruri: 辞書に無い言い回しを意味で仕分けて点が入る', async () => {
-  const q = await open(browser, {}, '?sem=1', true)
-  await q.waitForFunction(() => window.IK_SEM && (IK_SEM.state === 'ready' || IK_SEM.state === 'fail'), null, { timeout: 120000 })
-  const st = await q.evaluate(() => ik.sem); expect(st.state === 'ready', JSON.stringify(st))
-  await q.evaluate(() => ik.fast(true)); await q.click('#bStart'); await idle(q)
-  await q.fill('#typed', '君の隣にいると時間を忘れちゃう'); await q.click('#bSay'); await q.waitForFunction(() => ik.st.turnAll === 1 && !ik.busy)
-  const r = await q.evaluate(() => ({ sem: ik.lastSem, pts: ik.st.pts, said: ik.st.casts[0].said[0] }))
-  await q.close(); expect(r.sem && r.sem.cat === 'poem' && r.pts > 0 && r.said.cat === 'poem', JSON.stringify(r)); return { ms: st.ms, sem: r.sem }
-})
-await t('Ruri が読めなくても遊べる（当て推量に戻る・画面にエラーを出さない）', async () => {
-  const ctx = await browser.newContext({ locale: 'ja-JP', viewport: { width: 390, height: 844 } }); await muteContext(ctx)
-  await ctx.route('**/ruri/m/onnx/**', r => r.abort())
-  const q = await ctx.newPage(); const errs = []; q.on('pageerror', e => errs.push(e.message))
-  await q.goto(URL0 + '?sem=1'); await q.waitForFunction(() => window.__ikReady)
-  await q.waitForFunction(() => window.IK_SEM && IK_SEM.state === 'fail', null, { timeout: 60000 })
-  await q.evaluate(() => ik.fast(true)); await q.click('#bStart'); await idle(q)
-  await q.fill('#typed', '俺ってさ、昔から寂しがりなんだよね'); await q.click('#bSay'); await q.waitForFunction(() => ik.st.turnAll === 1 && !ik.busy)
-  const r = await q.evaluate(() => ({ cat: ik.st.casts[0].said[0].cat, red: !!document.querySelector('div[style*="monospace"]') }))
-  await ctx.close(); expect(r.cat === 'jibun' && !r.red && !errs.length, JSON.stringify(r) + errs.join('|'))
 })
 await t('遊んでいる間は言語ボタンを出さない', async () => { await p.click('#bAgain'); await idle(p); expect(!(await p.isVisible('#bLang'))) })
 await t('エラーなし（ここまで）', async () => { expect(p.errs.length === 0, p.errs.join('|')) })

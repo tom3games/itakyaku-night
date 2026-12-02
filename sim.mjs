@@ -23,7 +23,7 @@ function play(seed, bot) {
       if (st.stage >= 2) { IK.act(st, { kind: 'normal' }); continue }
       const cats = D.ORDER.slice().sort((a, b) => (st.night[a] || 0) - (st.night[b] || 0))
       const cat = (c.counts[c.weak] || 0) < 2 ? c.weak : cats[0]
-      IK.act(st, { kind: 'say', cat, s: 2, t: 'x', typed: true })
+      IK.act(st, { kind: 'say', cat, s: 2, t: 'x' })
     } else if (bot === 'reckless') { IK.act(st, { kind: 'say', ...ch[0] }) }
     else if (bot === 'blind') { if (st.turn % 2 === 1) IK.act(st, { kind: 'normal' }); else IK.act(st, { kind: 'say', ...ch[0] }) }
     else if (bot === 'nothing') IK.act(st, { kind: 'normal' })
