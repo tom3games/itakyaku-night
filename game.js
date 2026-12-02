@@ -3,7 +3,7 @@ window.__jsUp = true
 ;(function () {
   const D = window.IK_DATA, IK = window.IK
   const $ = s => document.querySelector(s)
-  const V = '?v=2'
+  const V = '?v=3'
   const Q = new URLSearchParams(location.search)
   let L = Q.get('lang') === 'en' ? 'en' : Q.get('lang') === 'ja' ? 'ja' : (() => { try { return localStorage.getItem('ik_lang') } catch (e) { return null } })() || (/^ja/i.test(navigator.language || 'ja') ? 'ja' : 'en')
   const U = () => D.UI[L]
@@ -31,6 +31,7 @@ window.__jsUp = true
     for (const t of u.how) { const p = document.createElement('p'); p.textContent = t; $('#howBody').appendChild(p) }
     const n = document.createElement('small'); n.textContent = u.howNote; $('#howBody').appendChild(n)
     if (st) { hud(); champBtn() }
+    typeof placeTitle === 'function' && placeTitle()
   }
   $('#bLang').onclick = () => { L = L === 'ja' ? 'en' : 'ja'; try { localStorage.setItem('ik_lang', L) } catch (e) {} applyLang(); if (!$('#vEnd').hidden) showEnd(true) }
   function muteIco() { $('#bMute').style.opacity = Snd.muted ? 0.45 : 1; $('#bMute').setAttribute('aria-pressed', Snd.muted ? 'true' : 'false') }
@@ -199,6 +200,21 @@ window.__jsUp = true
   $('#bAgain').onclick = start
   $('#bHow').onclick = () => { $('#how').hidden = false }
   $('#howBtn').onclick = () => { $('#how').hidden = true }
+
+  // スタート画面の人物は、題名の下からボタンの上までの空きに収める（広告が入ってボタンが上がっても顔にかからない）
+  function textBottom(b) { for (const e of document.querySelectorAll('.sign h1 span,.sign h1 em')) { const rg = document.createRange(); rg.selectNodeContents(e); for (const q of rg.getClientRects()) b = Math.max(b, q.bottom) } return b }
+  function placeTitle() {
+    requestAnimationFrame(() => {
+      if ($('#vTitle').hidden) return
+      const tb = $('.tBottom').getBoundingClientRect(), sg = $('.sign').getBoundingClientRect(), im = $('#titleCast')
+      const top = textBottom(sg.bottom) + 2, h = Math.max(100, Math.min(620, tb.top - top)), b = Math.round(innerHeight - tb.top + 2)
+      if (im.dataset.k !== h + ',' + b) { im.dataset.k = h + ',' + b; im.style.height = h + 'px'; im.style.bottom = b + 'px' }
+    })
+  }
+  if (window.ResizeObserver) { const ro = new ResizeObserver(placeTitle); ro.observe($('#vTitle')); ro.observe($('.tBottom')); ro.observe($('.sign')) }
+  window.addEventListener('resize', placeTitle)
+  new MutationObserver(placeTitle).observe($('#vTitle'), { childList: true, subtree: true })   // 横丁の広告が後から入ってボタンが上がる
+  setInterval(placeTitle, 500)
 
   // ---- 検査用の窓口 ----
   window.ik = {

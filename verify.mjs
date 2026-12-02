@@ -130,6 +130,20 @@ await t('遊んでいる間は言語ボタンを出さない', async () => { awa
 await t('エラーなし（ここまで）', async () => { expect(p.errs.length === 0, p.errs.join('|')) })
 await p.close()
 
+await t('スタート画面の人物が題名とボタンの間に収まる（日英・広告が後から入っても）', async () => {
+  const out = []
+  for (const q of ['?lang=ja', '?lang=en']) for (const [w, h] of [[375, 667], [360, 640], [430, 932]]) {
+    const pg = await open(browser, { viewport: { width: w, height: h } }, q)
+    await pg.evaluate(() => { const d = document.createElement('div'); d.style.cssText = 'height:126px;flex:none'; document.querySelector('#vTitle').appendChild(d) }); await pg.waitForTimeout(700)
+    const r = await pg.evaluate(() => { const c = document.querySelector('#titleCast').getBoundingClientRect(), tb = document.querySelector('.tBottom').getBoundingClientRect(), sg = document.querySelector('.sign').getBoundingClientRect(); const fx0 = c.left + c.width * 0.3, fx1 = c.left + c.width * 0.7, fy0 = c.top + c.height * 0.1, fy1 = c.top + c.height * 0.3; let hit = 0; for (const e of document.querySelectorAll('.sign h1 span,.sign h1 em,.ser')) { const rg = document.createRange(); rg.selectNodeContents(e); for (const q of rg.getClientRects()) if (q.right > fx0 && q.left < fx1 && q.bottom > fy0 && q.top < fy1) hit++ } return { hit, castBot: Math.round(c.bottom), tbTop: Math.round(tb.top), h: Math.round(c.height) } })
+    if (q === '?lang=en' && w === 375) await pg.screenshot({ path: ROOT + '/shots/title-en-ad.png' })
+    if (w === 375 && q === '?lang=ja') await pg.screenshot({ path: ROOT + '/shots/title-ja-ad.png' })
+    out.push(q + w + JSON.stringify(r)); await pg.close()
+    expect(r.castBot <= r.tbTop + 4 && r.hit === 0 && r.h >= 100, q + w + JSON.stringify(r))
+  }
+  return out.length
+})
+
 // 3サイズ × 全画面
 for (const [w, h, name] of [[360, 640, 'small'], [390, 844, 'phone'], [430, 932, 'max']]) {
   const q = await open(browser, { viewport: { width: w, height: h } })
