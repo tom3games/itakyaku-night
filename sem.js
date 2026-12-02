@@ -1,7 +1,7 @@
 // 打った言葉を意味で仕分ける（Ruri v3 30M・端末の中だけで動く。外へは何も送らない）
 // 読み込みはスタート画面の後に裏で始める。届くまでは辞書だけで判定（game.js がそうする）
 // window.IK_SEM = { state: 'idle'|'loading'|'ready'|'fail', load(), classify(text) → Promise<{ cat, sc, gap }> }
-const V = '?v=6'
+const V = '?v=7'
 const MV = '?m=1'   // モデル本体の版。ゲームの版（V）と分け、モデルを変えた時だけ上げる（上げると端末の古い分は消す）
 const BASE = new URL('./ruri/m/', import.meta.url).href
 const PARTS = ['part_aa', 'part_ab']

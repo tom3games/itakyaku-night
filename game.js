@@ -3,7 +3,7 @@ window.__jsUp = true
 ;(function () {
   const D = window.IK_DATA, IK = window.IK
   const $ = s => document.querySelector(s)
-  const V = '?v=6'
+  const V = '?v=7'
   const Q = new URLSearchParams(location.search)
   let L = Q.get('lang') === 'en' ? 'en' : Q.get('lang') === 'ja' ? 'ja' : (() => { try { return localStorage.getItem('ik_lang') } catch (e) { return null } })() || (/^ja/i.test(navigator.language || 'ja') ? 'ja' : 'en')
   const U = () => D.UI[L]
