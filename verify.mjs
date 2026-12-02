@@ -126,7 +126,7 @@ await t('即アウト: セクハラは出禁・0点・打った言葉を出さ�
 })
 await t('シャンパン: 1回だけ・限界が下がる', async () => {
   await p.click('#bAgain'); await idle(p)
-  await p.evaluate(() => { ik.pick(0) }); await idle(p); await p.evaluate(() => { ik.pick(0) }); await idle(p)
+  await p.evaluate(() => { ik.pick(0) }); await idle(p)   // 1手だけ（目が笑っている所から1手では黒服にならない）
   const g0 = await p.evaluate(() => ik.st.gauge)
   await p.click('#bChamp'); await p.waitForTimeout(150); await idle(p)
   const r = await p.evaluate(() => ({ g: ik.st.gauge, dis: document.querySelector('#bChamp').disabled, champ: ik.st.champ }))
