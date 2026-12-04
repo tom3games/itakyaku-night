@@ -3,7 +3,7 @@ window.__jsUp = true
 ;(function () {
   const D = window.IK_DATA, IK = window.IK
   const $ = s => document.querySelector(s)
-  const V = '?v=8'
+  const V = '?v=9'
   const Q = new URLSearchParams(location.search)
   let L = Q.get('lang') === 'en' ? 'en' : Q.get('lang') === 'ja' ? 'ja' : (() => { try { return localStorage.getItem('ik_lang') } catch (e) { return null } })() || (/^ja/i.test(navigator.language || 'ja') ? 'ja' : 'en')
   const U = () => D.UI[L]
@@ -59,12 +59,17 @@ window.__jsUp = true
     st.choices.forEach((c, i) => {
       const b = document.createElement('button'); b.className = 'card'; b.dataset.i = i
       const tg = document.createElement('small'); tg.textContent = L === 'ja' ? D.CATS[c.cat].ja : D.CATS[c.cat].en
+      // 強さ（●の数）。この席で同じ種類を言った回数が多いほど慣れて点が減るので、言った種類は薄くする
+      const dots = document.createElement('i'); dots.className = 'dots'; dots.textContent = '●'.repeat(c.s) + '○'.repeat(3 - c.s); tg.appendChild(dots)
+      if ((IK.cast(st).counts[c.cat] || 0) > 0) b.classList.add('used')
       const tx = document.createElement('span'); tx.textContent = c.t
       b.append(tg, tx); b.onclick = () => go({ kind: 'say', cat: c.cat, s: c.s, t: c.t, re: c.re }); box.appendChild(b)
     })
     champBtn(); measure()
   }
   const lock = on => { busy = on; $('#hand').classList.toggle('wait', on) }
+  // 読み切れる長さだけ待つ（日本語は1字80ms・英語は1字35ms）
+  const rt = (t, min = 1250) => Math.min(4500, Math.max(min, 900 + (t || '').length * (L === 'ja' ? 80 : 35)))
   function bubble(el, t, ms) { el.hidden = false; el.style.opacity = 1; if (el.id === 'youB') $('#youT').textContent = t; else el.textContent = t; if (ms) setTimeout(() => { el.style.opacity = 0 }, ms) }
   function cap(t) { const c = $('#cap'); if (!t) { c.hidden = true; return } c.textContent = t; c.hidden = false }
 
@@ -85,7 +90,7 @@ window.__jsUp = true
     cap(out.cap)
     Sfx(out.weakHit ? 'weak' : out.cat === 'normal' ? 'normal' : out.stage >= 2 ? 'tense' : 'calm'); if (out.stage > out.prevStage && !out.weakHit) Sfx('up')
     if (out.next) $('#hIta').textContent = st.pts; else hud()
-    await wait(1250)
+    await wait(rt(out.reply))
     $('#youB').style.opacity = 0
     if (st.over === 'close') return closeSeq()
     if (out.next) return swapSeq()
@@ -104,16 +109,18 @@ window.__jsUp = true
   // ---- 付け回し・閉店・黒服 ----
   async function banner(t, ms) { $('#bannerT').textContent = t; $('#banner').hidden = false; await wait(ms); $('#banner').hidden = true }
   async function swapSeq() {
-    $('#castImg').classList.add('out'); $('#herB').style.opacity = 0; cap(null); Sfx('swap')
+    $('#castImg').classList.add('out'); $('#herB').style.opacity = 0; $('#pHint').textContent = ''; cap(null); Sfx('swap')
     const cd = IK.castData(st)
     await banner(fill(U().next, { n: L === 'ja' ? cd.ja : cd.en }), 1300)
     await greet()
   }
   async function greet() {
+    lock(true)   // あいさつとヒントの間は札を押せない（読む前に押して話がずれるのを防ぐ）
     const c = IK.cast(st), cd = IK.castData(st)
     setCast(0); hud(); await wait(60); $('#castImg').classList.remove('out')
     bubble($('#herB'), cd.hi); await wait(1500)
-    bubble($('#herB'), L === 'ja' ? D.HINT[c.weak] : D.HINT_EN[c.weak]); await wait(1900)
+    const hint = L === 'ja' ? D.HINT[c.weak] : D.HINT_EN[c.weak]
+    bubble($('#herB'), hint); $('#pHint').textContent = hint; await wait(rt(hint, 1900))
     await ask(); deal(); lock(false)
   }
   // キャストが次の話題を振る（札はこの問いへの答え）

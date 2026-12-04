@@ -6,17 +6,17 @@
 <link rel="canonical" href="https://tom3games.com/play/itakyaku-night/">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>一晩だけイタ客 | キャストの目が笑わなくなるまで攻めるバカゲー</title>
-<meta name="description" content="今夜のあなたはキャバクラのイタい客。自慢・説教・ガチ恋ポエム・寒いギャグを、3択か自分で打った言葉でキャストにぶつけて「イタ度」を稼ぐ。キャストは何を言っても笑顔。限界は目とグラスと目線で読む。黒服が来たらその夜は0点。最後はキャストの客メモで本音が出る。無料・スマホのブラウザで遊べる。">
+<meta name="description" content="今夜のあなたはキャバクラのイタい客。自慢・説教・ガチ恋ポエム・寒いギャグを、キャストの話題への答えとして3択でぶつけて「イタ度」を稼ぐ。キャストは何を言っても笑顔。限界は目とグラスと目線で読む。黒服が来たらその夜は0点。最後はキャストの客メモで本音が出る。無料・スマホのブラウザで遊べる。">
 <meta name="theme-color" content="#0b0708">
 <meta property="og:type" content="website">
 <meta property="og:title" content="一晩だけイタ客 1日だけ職場体験 外伝">
 <meta property="og:description" content="イタいことを言うほど点。キャストは笑顔のまま。目が笑わなくなったら引き際。黒服が来たら0点。">
-<meta property="og:image" content="https://tom3games.com/play/itakyaku-night/og.png?v=8">
+<meta property="og:image" content="https://tom3games.com/play/itakyaku-night/og.png?v=9">
 <meta property="og:url" content="https://tom3games.com/play/itakyaku-night/">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="一晩だけイタ客 1日だけ職場体験 外伝">
 <meta name="twitter:description" content="キャストは笑顔のまま。目が笑わなくなったら引き際。黒服が来たら0点。">
-<meta name="twitter:image" content="https://tom3games.com/play/itakyaku-night/og.png?v=8">
+<meta name="twitter:image" content="https://tom3games.com/play/itakyaku-night/og.png?v=9">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%230b0708'/%3E%3Cpath d='M20 8h24c0 22-5 30-12 30S20 30 20 8zM30 38h4v14h8v4H22v-4h8z' fill='%23ff9fa8'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -45,7 +45,7 @@ button{font-family:inherit;color:inherit;font-size:inherit;border:0;background:n
 #loading p{font-family:var(--min);font-weight:700;font-size:15px;color:var(--gold);letter-spacing:.1em}
 
 /* 店（背景とキャスト） */
-#stage{position:fixed;inset:0;z-index:0;background:#120a0c url(img/bg.webp?v=8) center 35%/cover no-repeat}
+#stage{position:fixed;inset:0;z-index:0;background:#120a0c url(img/bg.webp?v=9) center 35%/cover no-repeat}
 #stage::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,4,5,.35),rgba(8,4,5,0) 30%,rgba(8,4,5,0) 70%,rgba(8,4,5,.55))}
 #castImg{position:absolute;left:50%;bottom:calc(var(--hb) - 6px);height:calc(100% - var(--hb) - 34px);max-height:720px;transform:translateX(-50%);transition:opacity .35s,transform .35s;z-index:1;pointer-events:none;filter:drop-shadow(0 18px 22px rgba(0,0,0,.6)) sepia(.12) saturate(1.05)}
 #castImg.out{opacity:0;transform:translateX(-30%)}
@@ -87,6 +87,10 @@ button{font-family:inherit;color:inherit;font-size:inherit;border:0;background:n
 #plate{position:fixed;right:max(10px,env(safe-area-inset-right));top:calc(max(8px,env(safe-area-inset-top)) + 46px);z-index:30;text-align:right;pointer-events:none;text-shadow:0 1px 4px #000}
 #plate b{display:block;font-family:var(--min);font-weight:900;font-size:22px;color:#fff4e8}
 #plate small{font-size:11px;font-weight:700;color:var(--gold)}
+#pHint{display:block;max-width:58vw;margin-left:auto;margin-top:3px;font-size:10.5px!important;line-height:1.35;color:#f5ead0!important;opacity:.85;white-space:normal}
+.card small .dots{display:block;font-style:normal;font-size:9px;letter-spacing:1px;color:var(--gold);margin-top:2px}
+.card.used small{opacity:.5}
+html[lang=en] .card small{width:6.4em;white-space:normal}
 #youB,#herB{position:fixed;z-index:25;max-width:min(82vw,360px);padding:9px 14px;font-weight:900;font-size:clamp(14px,4vw,17px);line-height:1.42;pointer-events:none;box-shadow:0 5px 16px rgba(0,0,0,.55);transition:opacity .2s}
 #youB{right:12px;bottom:calc(var(--hb) + 116px);background:#1d1416;color:var(--gold-hi);border:1px solid var(--gold-dk);border-radius:16px 4px 16px 16px}
 #youB i{display:block;font-style:normal;font-size:10px;color:var(--dim);letter-spacing:.1em}
@@ -179,7 +183,7 @@ button{font-family:inherit;color:inherit;font-size:inherit;border:0;background:n
 <main id="vPlay" class="view" hidden>
   <div id="slip"><span><i id="hClock" style="font-style:normal"></i><i id="hCast" style="font-style:normal"></i></span><b><small id="hItaL"></small><span id="hIta" style="display:inline;color:inherit">0</span></b></div>
   <div id="plus"></div>
-  <div id="plate"><b id="pName"></b><small id="pTag"></small></div>
+  <div id="plate"><b id="pName"></b><small id="pTag"></small><small id="pHint"></small></div>
   <div id="youB" hidden><i id="youL"></i><span id="youT"></span></div>
   <div id="herB" hidden></div>
   <div id="cap" hidden></div>
@@ -223,12 +227,12 @@ button{font-family:inherit;color:inherit;font-size:inherit;border:0;background:n
   },15000);
 })();
 </script>
-<script src="tm.js?v=8" data-game="itakyaku-night"></script>
-<script src="sfx.js?v=8"></script>
-<script src="sound.js?v=8"></script>
-<script src="data.js?v=8"></script>
-<script src="judge.js?v=8"></script>
-<script src="game.js?v=8"></script>
-<script src="support.js?v=8" data-ja="ドリンク" data-en="a drink"></script>
+<script src="tm.js?v=9" data-game="itakyaku-night"></script>
+<script src="sfx.js?v=9"></script>
+<script src="sound.js?v=9"></script>
+<script src="data.js?v=9"></script>
+<script src="judge.js?v=9"></script>
+<script src="game.js?v=9"></script>
+<script src="support.js?v=9" data-ja="ドリンク" data-en="a drink"></script>
 </body>
 </html>

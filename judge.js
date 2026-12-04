@@ -87,9 +87,20 @@
   // キャストが話題を振り、札はその話題への答え（違う種類を3つ）。話題は一晩で同じ物を出さない
   function deal(st) {
     if (!st.tq || !st.tq.length) st.tq = shuffle(st.r, D.TOPICS.map((_, i) => i))
-    const tp = D.TOPICS[st.tq.shift()]
+    const c = cast(st), want = st.turn === 0 ? 'open' : st.turn >= N.TURNS - 1 ? 'close' : null
+    // 席の最初は open、最後は close の話題を優先。苦手がまだ札に出ていない席は、最後の2手で苦手の札がある話題を優先
+    const needWeak = !c.weakShown && st.turn >= N.TURNS - 2
+    const okPos = i => { const ps = D.TOPICS[i].pos; return want ? ps === want : !ps }
+    const hasWeak = i => !!D.TOPICS[i].a[c.weak]
+    let k = st.tq.findIndex(i => okPos(i) && (!needWeak || hasWeak(i)))
+    if (k < 0 && needWeak) k = st.tq.findIndex(hasWeak)
+    if (k < 0) k = st.tq.findIndex(i => !D.TOPICS[i].pos || D.TOPICS[i].pos === want)
+    if (k < 0) k = 0
+    const tp = D.TOPICS[st.tq.splice(k, 1)[0]]
     st.topic = tp
-    const cats = shuffle(st.r, Object.keys(tp.a)).slice(0, 3)
+    let cats = shuffle(st.r, Object.keys(tp.a)).slice(0, 3)
+    if (needWeak && tp.a[c.weak] && !cats.includes(c.weak)) cats[Math.floor(st.r() * 3)] = c.weak
+    if (cats.includes(c.weak)) c.weakShown = true
     return cats.map(c => { const [t, s, calm, tense] = tp.a[c]; return { cat: c, s, t, re: [calm, tense] } })
   }
   function stageOf(st) { const c = castData(st), q = st.gauge / c.T; let k = 0; c.cue.forEach((v, i) => { if (q >= v) k = i + 1 }); return k }
