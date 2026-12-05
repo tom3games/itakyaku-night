@@ -253,7 +253,7 @@
       howNote: '打った言葉は、この端末の中だけで読みます。どこにも送りません。',
       you: 'あなた', type: '自分で言う（30字まで）', say: '言う', normal: 'ふつうの話', champ: 'シャンパン', champDone: 'シャンパン済', bill: 'お会計', ita: 'イタ度', nth: '人目',
       next: '{n}さん、お願いしまーす', kuro1: 'お客様、少々よろしいでしょうか', kuro2: '本日は、こちらでお会計です', ban1: 'お客様。それは、お店でお断りしています', ban2: '本日はお帰りください。次回のご来店も、ご遠慮ください', ok: 'はい', champCall: 'シャンパン、いただきました〜！', champCost: '伝票に ¥200,000',
-      closing: '閉店のお時間です', memo: 'の客メモ', again: 'もう一回', other: '他のバカゲーも遊ぶ', pt: 'pt', share: '一晩だけイタ客で「{r}」になった（イタ度 {p}）', notyped: '文字を入れてね', banNote: '打った言葉は表示しません', lost: '黒服に消されたイタ度 {p}',
+      closing: '閉店のお時間です', memo: 'の客メモ', again: 'もう一回', other: '他のゲームも遊ぶ', pt: 'pt', share: '一晩だけイタ客で「{r}」になった（イタ度 {p}）', notyped: '文字を入れてね', banNote: '打った言葉は表示しません', lost: '黒服に消されたイタ度 {p}',
     },
     en: {
       series: 'One-Day Job Trial: Side Story', t1: 'One Night as a', t2: 'Cringe Guest', sub: 'When her eyes stop smiling, it is time to stop.', start: 'Walk in', howto: 'How to play', close: 'Close', load: 'Warming the hand towels',
@@ -261,7 +261,7 @@
       howNote: 'What you type is read on this device only. Nothing is sent anywhere.',
       you: 'You', type: 'Say it yourself (Japanese works best)', say: 'Say', normal: 'Small talk', champ: 'Champagne', champDone: 'Champagne (used)', bill: 'Bill', ita: 'Cringe', nth: '',
       next: '{n}, you are up next', kuro1: 'Excuse me, sir. Do you have a moment?', kuro2: 'Tonight ends here. This way to the register', ban1: 'Sir, that is not allowed in this club', ban2: 'Please leave now. And please do not come back', ok: 'OK', champCall: 'Champagne for this table!', champCost: '¥200,000 on the bill',
-      closing: 'Closing time', memo: '\'s notebook', again: 'Again', other: 'More silly games', pt: 'pt', share: 'I became "{r}" in One Night as a Cringe Guest (Cringe {p})', notyped: 'Type something', banNote: 'Your words are not shown', lost: 'Cringe erased by security: {p}',
+      closing: 'Closing time', memo: '\'s notebook', again: 'Again', other: 'More games', pt: 'pt', share: 'I became "{r}" in One Night as a Cringe Guest (Cringe {p})', notyped: 'Type something', banNote: 'Your words are not shown', lost: 'Cringe erased by security: {p}',
     },
   }
 
